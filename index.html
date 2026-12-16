@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Generador de gráficas</title>
+<style>
+@font-face{font-family:DV;src:url(https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/DejaVuSans.ttf) format("truetype");font-weight:400}
+@font-face{font-family:DV;src:url(https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/DejaVuSans-Bold.ttf) format("truetype");font-weight:700}
+:root{color-scheme:light dark;--g:#6D1A3F;--g2:#A8476B;--bg:light-dark(#ffffff,#16090f);--panel:light-dark(#f7f1f4,#24121a);--ink:light-dark(#1c1418,#f3e9ee);--mut:light-dark(#6b5a62,#c2aab5);--line:light-dark(#e3d3da,#45293a);--acc:light-dark(#6D1A3F,#e58ab0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 DV,"DejaVu Sans",Verdana,sans-serif;overflow-x:clip}
+h1,h2{margin:0;line-height:1.1}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);cursor:pointer}
+button.pri{background:var(--g);border-color:var(--g);color:#fff;font-weight:700}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--g2);outline-offset:2px}
+input,select,textarea{font-size:16px;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);width:100%}
+label{display:block;font-size:13px;color:var(--mut);margin-bottom:4px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+</head>
+<body>
+<style>
+header{background:var(--g);color:#fff;padding:22px 16px}
+header div{max-width:1240px;margin:auto}
+header h1{font-size:clamp(26px,4vw,40px)}
+header p{margin:6px 0 0;max-width:72ch;opacity:.9}
+main{max-width:1240px;margin:auto;padding:20px 16px 40px;display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:24px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:12px}
+.full{grid-column:1/-1}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:14px}
+.tabs button{font-size:13px;padding:4px 6px;line-height:1.2}
+.tabs button[aria-pressed=true]{background:var(--g);color:#fff;border-color:var(--g)}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font-size:12px;color:var(--mut);text-align:left;font-weight:400;padding:2px}
+td,th{padding:2px}
+td input,th input{min-height:38px;padding:6px 8px;font-size:15px;min-width:70px}
+td:first-child input{min-width:150px}
+td button{min-height:38px;padding:0 10px}
+.chk{display:flex;gap:8px;align-items:center;min-height:44px;font-size:15px;color:var(--ink)}
+.chk input{width:22px;min-height:22px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.hint{font-size:13px;color:var(--mut);margin:6px 0 0}
+.preview{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px}
+.preview canvas{width:100%;height:auto;display:block}
+.out h2{font-size:18px;margin:18px 0 8px}
+.cap{margin:0;color:var(--mut);font-size:14px}
+#interp{min-height:130px;line-height:1.5}
+#msg{font-size:14px;color:var(--acc);min-height:22px;margin-top:6px}
+#imgwrap{display:none;margin-top:12px}
+#imgwrap img{width:100%;border:1px solid var(--line);border-radius:8px}
+details{margin-top:12px}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700}
+.hide{display:none!important}
+.band{max-width:1240px;margin:20px auto 0;padding:0 16px}
+.band .box{border:2px solid var(--g)}
+.band h2{font-size:20px;margin:0 0 6px}
+.band ol{margin:6px 0 12px;padding-left:22px}
+.res{max-width:1240px;margin:0 auto;padding:0 16px 40px}
+.card{border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:16px;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;background:var(--panel)}
+@media(max-width:900px){.card{grid-template-columns:minmax(0,1fr)}}
+.card canvas{width:100%;height:auto;background:#fff;border-radius:8px}
+.card .tb{background:#fff;color:#000;border-radius:8px;padding:10px;overflow-x:auto}
+.card textarea{min-height:110px;margin-top:8px}
+#tblwrap{background:#fff;color:#000;border:1px solid var(--line);border-radius:12px;padding:14px;overflow-x:auto}
+.out h3{font-size:16px;margin:14px 0 6px}
+</style>
+<header><div>
+<h1>Generador de gráficas</h1>
+</div></header>
+<div class="band"><section class="box" aria-label="Toda mi área de una vez">
+<h2>Toda mi área de una vez</h2>
+<p style="margin:0 0 8px"><b>Opción A. Adjuntar el archivo.</b> Sube el Excel. Si trabajas en Google Sheets, primero descárgalo en Archivo › Descargar › Microsoft Excel (.xlsx).</p>
+<div class="row">
+<div><label for="allfile">Archivo (.xlsx, .xls o .csv)</label><input id="allfile" type="file" accept=".xlsx,.xls,.csv,.ods"></div>
+<div><label for="allsheet">Pestaña del área</label><select id="allsheet" disabled><option>Primero adjunta el archivo</option></select></div>
+</div>
+<p style="margin:12px 0 8px"><b>Opción B. Enlace de Google Sheets.</b> Solo funciona si el archivo está compartido como «Cualquier persona con el enlace».</p>
+<div class="row"><div style="flex:1 1 100%"><label for="alllink">Enlace del Sheets</label><input id="alllink" type="url" placeholder="https://docs.google.com/spreadsheets/d/…"></div></div>
+<div class="btns"><button id="alllinkgo">Leer el enlace</button></div>
+<p style="margin:12px 0 8px"><b>Opción C. Copiar y pegar.</b> En la pestaña de tu área copia de la celda A1 a la F47 y pégalo aquí.</p>
+<textarea id="allpaste" rows="4" placeholder="Pega aquí la pestaña completa de tu área"></textarea>
+<div class="row" style="margin-top:10px">
+<div><label for="allarea">Área (si el archivo no la dice)</label><input id="allarea" list="areas-l" placeholder="Ej. Medicina"><datalist id="areas-l"><option>Enfermería</option><option>Medicina</option><option>Odontología</option><option>Optometría</option><option>Nutrición</option><option>Psicología</option><option>Pruebas diagnósticas</option></datalist></div>
+<div><label for="gstart">Primera gráfica número</label><input id="gstart" type="number" min="1" value="10"></div>
+<div><label for="tstart">Primera tabla número</label><input id="tstart" type="number" min="1" value="10"></div>
+</div>
+<div class="btns"><button class="pri" id="allgo">Generar todo</button><button id="allzip" class="hide">Descargar todo (ZIP)</button><button id="allcp" class="hide">Copiar todo para el documento</button></div>
+<div id="allmsg" role="status" style="font-size:14px;color:var(--acc);min-height:22px;margin-top:6px"></div>
+</section></div>
+<div class="res" id="allres"></div>
+<main>
+<section class="box" aria-label="Datos de la gráfica">
+<label for="preset">Cargar un ejemplo</label>
+<select id="preset" style="margin-bottom:14px"><option value="">Elegir ejemplo…</option></select>
+<div class="tabs" role="group" aria-label="Tipo de gráfica" id="tabs"></div>
+<div class="row">
+<div><label for="num">Número de gráfica</label><input id="num" type="number" min="1"></div>
+<div><label for="area">Área</label><select id="area"><option>Odontología</option><option>Optometría</option><option>Nutrición</option><option>Psicología</option><option>Pruebas diagnósticas</option><option>Medicina</option><option>Enfermería</option></select></div>
+<div class="full"><label for="tit">Título</label><input id="tit"></div>
+<div><label for="ylab">Texto del eje</label><input id="ylab"></div>
+<div><label for="ymax">Máximo del eje (vacío = automático)</label><input id="ymax" inputmode="decimal"></div>
+</div>
+<div class="tw"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
+<p class="hint">Para partir un nombre en dos líneas usa |, por ejemplo: Ricardo Flores|Magón</p>
+<div class="btns"><button id="add">Agregar fila</button><button id="addc" class="hide">Agregar serie</button><button id="delc" class="hide">Quitar serie</button><button id="clr">Vaciar números</button></div>
+<div id="o-lista" class="row hide" style="margin-top:12px">
+<div class="full"><label class="chk"><input type="checkbox" id="sort"> Ordenar de mayor a menor</label></div>
+<div><label for="lmode">Etiqueta de cada barra</label><select id="lmode"><option value="n">Número</option><option value="pct">Número y %</option><option value="de">Número «de» total</option></select></div>
+<div><label for="deN">Total para «de»</label><input id="deN" inputmode="numeric"></div>
+<div><label for="cmode">Colores</label><select id="cmode"><option value="rank">Según el lugar</option><option value="thr">Resaltar desde un valor</option></select></div>
+<div><label for="thr">Resaltar desde</label><input id="thr" inputmode="numeric"></div>
+</div>
+<div id="o-pct" class="hide"><label class="chk"><input type="checkbox" id="pct"> Mostrar porcentaje en las etiquetas</label></div>
+<div class="row" style="margin-top:6px"><div class="full"><label for="nota">Nota al pie de la gráfica (opcional)</label><input id="nota" placeholder="Ejemplo: * Incluye gastritis y dolor abdominal."></div></div>
+<details>
+<summary>Pegar una tabla desde Sheets o Excel</summary>
+<label for="paste">Copia las celdas (nombres y números) y pégalas aquí</label>
+<textarea id="paste" rows="5"></textarea>
+<div class="btns"><button id="usepaste">Usar estos datos</button></div>
+</details>
+</section>
+
+<section class="out" aria-label="Gráfica">
+<div class="preview"><canvas id="cv" width="1600" height="840" aria-label="Vista previa de la gráfica"></canvas></div>
+<div class="btns">
+<button class="pri" id="dl">Descargar PNG (600 dpi)</button>
+<button id="show">Ver imagen para guardar</button>
+</div>
+<div id="msg" role="status"></div>
+<div id="imgwrap"><p class="cap">Mantén presionada la imagen (celular) o da clic derecho y elige «Guardar imagen como» (computadora).</p><img id="img" alt="Gráfica generada"></div>
+<h2>Texto para el documento</h2>
+<label for="fuente" style="margin-top:10px">Fuente</label>
+<input id="fuente">
+<label for="interp" style="margin-top:10px">Interpretación</label>
+<textarea id="interp"></textarea>
+<div class="btns"><button id="cp">Copiar fuente e interpretación</button></div>
+<h2>Tabla</h2>
+<div class="row">
+<div><label for="tnum">Número de tabla</label><input id="tnum" type="number" min="1"></div>
+<div><label for="ttit">Título de la tabla</label><input id="ttit" placeholder="Igual que la gráfica"></div>
+</div>
+<div id="tblwrap"></div>
+<div class="btns"><button class="pri" id="cpt">Copiar tabla para Docs o Word</button><button id="dlt">Descargar tabla en PNG</button></div>
+</section>
+</main>
+
+<script>
+{
+const G='#6D1A3F',G2='#A8476B',G3='#D9A0B5',GR='#BFBFBF',INK='#333333',RED='#C00000',GRN='#A9D18E';
+const $=id=>document.getElementById(id);
+const TYPES=[['sexo','Localidad y sexo'],['comp','Comparación con %'],['edad','Grupo de edad'],['lista','Lista horizontal'],['multi','Varias series'],['apil','Barras apiladas']];
+const LOC4=['Cabecera Municipal|(Mecatlán)','Ricardo Flores|Magón','Cuhuixanath','La Ceiba'];
+const EDAD=['Infantes|(0-14)','Jóvenes|(15-30)','Adultos|(31-64)','Adultos mayores|(65+)'];
+const blank=(t)=>({
+ sexo:{tit:'Pacientes por localidad y sexo',ylab:'Pacientes',cols:['Mujeres','Hombres'],rows:LOC4.map(l=>[l,'',''])},
+ comp:{tit:'Pacientes que pasaron de un área a otra',ylab:'Personas',cols:['Valorados por Enfermería','Consultados en el área'],rows:LOC4.map(l=>[l,'',''])},
+ edad:{tit:'Pacientes por grupo de edad',ylab:'Pacientes',cols:['Pacientes'],rows:EDAD.map(l=>[l,'']),pct:true},
+ lista:{tit:'Principales diagnósticos',ylab:'Pacientes',cols:['Pacientes'],rows:[['',''],['',''],['',''],['',''],['','']],sort:true,lmode:'n',deN:'',cmode:'rank',thr:''},
+ multi:{tit:'Hallazgos por localidad',ylab:'% de pacientes',cols:['Cabecera Municipal (Mecatlán)','Ricardo Flores Magón','Cuhuixanath','La Ceiba'],rows:[['','','','',''],['','','','','']]},
+ apil:{tit:'Prioridad de atención por localidad',ylab:'Personas',cols:['1 Urgente','2 Pronto','3 Seguimiento','Sin alertas'],rows:['Cabecera Municipal (Mecatlán)','Ricardo Flores Magón','Cuhuixanath','La Ceiba'].map(l=>[l,'','','',''])}
+}[t]);
+const P=(o)=>Object.assign({ymax:'',nota:'',pct:false,sort:false,lmode:'n',deN:'',cmode:'rank',thr:''},o);
+const PRE=[
+ {tnum:1,k:'Gráfica 1. Enfermería por localidad y sexo',area:'Enfermería',num:1,type:'sexo',c:P({tit:'Población valorada por Enfermería, por localidad y sexo',ylab:'Personas',ymax:'112',cols:['Mujeres','Hombres'],rows:[[LOC4[0],'99','56'],[LOC4[1],'63','26'],[LOC4[2],'52','17'],[LOC4[3],'31','31']]})},
+ {tnum:2,k:'Gráfica 2. Enfermería por grupo de edad',area:'Enfermería',num:2,type:'edad',c:P({tit:'Población valorada por grupo de edad (375 personas)',ylab:'Personas',ymax:'190',pct:true,cols:['Personas'],rows:[[EDAD[0],'91'],[EDAD[1],'60'],[EDAD[2],'165'],[EDAD[3],'59']]})},
+ {tnum:3,k:'Gráfica 3. Hallazgos de Enfermería por localidad',area:'Enfermería',num:3,type:'multi',c:P({tit:'Principales hallazgos de enfermería en adultos, por localidad',ylab:'% de adultos (20 años o más)',ymax:'90',cols:['Cabecera Municipal (Mecatlán)','Ricardo Flores Magón','Cuhuixanath','La Ceiba'],rows:[['Presión arterial|140/90 o más','55.34','51.52','34.04','47.92'],['Glucosa capilar|200 mg/dL o más','11.54','30.77','4.44','12.5'],['Sobrepeso u|obesidad','79.05','66.67','40.43','66.67'],['Bajo peso|(IMC < 18.5)','0','1.52','17.02','4.17']]})},
+ {tnum:4,k:'Gráfica 4. Medicina por localidad y sexo',area:'Medicina',num:4,type:'sexo',c:P({tit:'Consultas de Medicina por localidad y sexo',ylab:'Pacientes',ymax:'60',cols:['Mujeres','Hombres'],rows:[[LOC4[0],'51','17'],[LOC4[1],'26','9'],[LOC4[2],'26','8'],[LOC4[3],'18','14']]})},
+ {tnum:5,k:'Gráfica 5. Medicina por grupo de edad',area:'Medicina',num:5,type:'edad',c:P({tit:'Consultas de Medicina por grupo de edad (169 pacientes)',ylab:'Pacientes',ymax:'85',pct:true,cols:['Pacientes'],rows:[[EDAD[0],'41'],[EDAD[1],'17'],[EDAD[2],'73'],[EDAD[3],'38']]})},
+ {k:'Gráfica 6. De Enfermería a Medicina',area:'Medicina',num:6,type:'comp',c:P({tit:'Personas que pasaron de Enfermería a consulta médica',ylab:'Personas',ymax:'180',cols:['Valorados por Enfermería','Consultados en Medicina'],rows:[[LOC4[0],'155','68'],[LOC4[1],'89','35'],[LOC4[2],'69','34'],[LOC4[3],'62','32']]})},
+ {tnum:7,k:'Gráfica 7. Causas de consulta médica',area:'Medicina',num:7,type:'lista',c:P({tit:'Principales causas de consulta médica en el municipio',ylab:'Localidades donde estuvo entre las 5 primeras causas',ymax:'4.6',nota:'* Gastritis, dolor abdominal y otros síntomas digestivos.',sort:false,lmode:'de',deN:'4',cmode:'thr',thr:'3',cols:['Localidades'],rows:[['Consulta preventiva','4'],['Faringoamigdalitis','3'],['Hipertensión arterial','3'],['Dolor muscular (mialgias)','3'],['Padecimientos digestivos*','3'],['Diabetes mellitus','1'],['Tiña de los pies','1'],['Insuficiencia venosa','1'],['Cefalea','1']]})},
+ {k:'Gráfica 8. Prioridad de atención',area:'Enfermería',num:8,type:'apil',c:P({tit:'Prioridad de atención por localidad',ylab:'Personas',cols:['1 Urgente','2 Pronto','3 Seguimiento','Sin alertas'],rows:[['Cabecera Municipal (Mecatlán)','23','19','94','19'],['Ricardo Flores Magón','20','19','42','8'],['Cuhuixanath','8','7','48','6'],['La Ceiba','6','15','40','1']]})},
+ {tnum:8,k:'Gráfica 9. Medicamentos por grupo terapéutico',area:'Medicina',num:9,type:'lista',c:P({tit:'Medicamentos más recetados por grupo terapéutico',ylab:'Menciones entre los 5 más recetados por localidad (20 en total)',ymax:'10',sort:true,lmode:'pct',cmode:'rank',cols:['Menciones'],rows:[['Analgésicos y antiinflamatorios','8'],['Vitaminas y suplementos','4'],['Antigripales','2'],['Probióticos','2'],['Antidiabéticos','1'],['Antihipertensivos','1'],['Antiparasitarios','1'],['Antifúngicos','1']]})}
+];
+let st={type:'sexo',num:10,area:'Odontología',by:{}};
+try{const s=JSON.parse(localStorage.getItem('gen-graficas-2')||'null');if(s&&s.by)st=s}catch(e){}
+for(const [t] of TYPES)if(!st.by[t])st.by[t]=P(blank(t));
+if(st.tnum==null)st.tnum=st.num;if(st.ttit==null)st.ttit='';
+const C=()=>st.by[st.type];
+const save=()=>{try{localStorage.setItem('gen-graficas-2',JSON.stringify(st))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{const x=parseFloat(String(v).replace(',','.'));return isFinite(x)?x:0};
+const multiCol=()=>st.type==='multi'||st.type==='apil';
+
+$('tabs').innerHTML=TYPES.map(([t,l])=>`<button id="t-${t}" data-t="${t}">${l}</button>`).join('');
+$('preset').innerHTML+=PRE.map((p,i)=>`<option value="${i}">${esc(p.k)}</option>`).join('');
+
+function renderTable(){
+ const c=C(),fixed1=(st.type==='edad'||st.type==='lista');
+ $('thead').innerHTML='<tr><th>Nombre</th>'+c.cols.map((h,j)=>`<th>${fixed1?esc(h):`<input data-h="${j}" value="${esc(h)}" aria-label="Nombre de la serie ${j+1}">`}</th>`).join('')+'<th></th></tr>';
+ $('tbody').innerHTML=c.rows.map((r,i)=>'<tr>'+[0,...c.cols.map((_,j)=>j+1)].map(j=>`<td><input data-r="${i}" data-c="${j}" ${j?'inputmode="decimal"':''} value="${esc(r[j]??'')}" aria-label="Fila ${i+1} columna ${j+1}"></td>`).join('')+`<td><button data-del="${i}" aria-label="Quitar fila ${i+1}">✕</button></td></tr>`).join('');
+}
+function syncForm(){
+ const c=C();
+ for(const [t] of TYPES)$('t-'+t).setAttribute('aria-pressed',st.type===t);
+ $('num').value=st.num;$('tnum').value=st.tnum;$('ttit').value=st.ttit;$('area').value=st.area;$('tit').value=c.tit;$('ylab').value=c.ylab;$('ymax').value=c.ymax;$('nota').value=c.nota;
+ $('sort').checked=c.sort;$('lmode').value=c.lmode;$('deN').value=c.deN;$('cmode').value=c.cmode;$('thr').value=c.thr;$('pct').checked=c.pct;
+ $('o-lista').classList.toggle('hide',st.type!=='lista');
+ $('o-pct').classList.toggle('hide',!['sexo','edad'].includes(st.type));
+ $('addc').classList.toggle('hide',!multiCol());$('delc').classList.toggle('hide',!multiCol());
+ renderTable();
+}
+function data(){
+ const c=C();let r=c.rows.filter(x=>String(x[0]).trim()!=='').map(x=>[String(x[0]),...c.cols.map((_,j)=>num(x[j+1]))]);
+ if(st.type==='lista'&&c.sort)r=[...r].sort((a,b)=>b[1]-a[1]);
+ return r;
+}
+const PT=100/72;
+const F=(sz,b)=>`${b?'700 ':''}${sz*PT}px DV, "DejaVu Sans", Verdana, sans-serif`;
+function ticks(lo,hi){const span=hi-lo;let best=null;for(let e=-3;e<6&&!best;e++)for(const m of [1,2,2.5,5,10]){const s=m*10**e;if(span/s<=9){best=s;break}}const out=[];for(let v=Math.ceil(lo/best-1e-9)*best;v<=hi+1e-9;v+=best)out.push(+v.toFixed(6));return out}
+const pyf=(v,d)=>{const m=10**d,x=v*m,f=Math.floor(x),r=x-f;let k=Math.abs(r-.5)<1e-9?(f%2===0?f:f+1):Math.round(x);return (k/m).toFixed(d)};
+const fmt=v=>String(+v.toFixed(4)).replace(/\.0+$/,'');
+const lines=s=>String(s).split('|');
+function autoTop(m,k){if(m<=0)return 5;const t=ticks(0,m*k);return m*k}
+function legend(x,items,ax,pos,size,ncol){
+ x.font=F(size);x.textBaseline='middle';x.textAlign='left';
+ const u=size*PT,hw=2*u,hh=.7*u,gap=.8*u,rowH=u*1.4;
+ const ws=items.map(([t])=>hw+gap+x.measureText(t).width);
+ const cols=ncol||1,colW=[];const rowsN=Math.ceil(items.length/cols);items.forEach((_,i)=>{const c=Math.floor(i/rowsN);colW[c]=Math.max(colW[c]||0,ws[i])});
+ const totW=colW.reduce((a,b)=>a+b,0)+(cols-1)*2*u,rows=Math.ceil(items.length/cols);
+ let x0,y0;
+ if(pos==='ur'){x0=ax.x+ax.w-totW-.5*u;y0=ax.y+.6*u}
+ else if(pos==='ul'){x0=ax.x+.5*u;y0=ax.y+.6*u}
+ else {x0=ax.x+ax.w*.45-totW/2;y0=pos.y}
+ items.forEach(([t,c],i)=>{const cc=Math.floor(i/rowsN),rr=i%rowsN;const xx=x0+colW.slice(0,cc).reduce((a,b)=>a+b,0)+cc*2*u,yy=y0+rr*rowH+rowH/2;x.fillStyle=c;x.fillRect(xx,yy-hh/2,hw,hh);x.fillStyle=INK;x.fillText(t,xx+hw+gap,yy)});
+ return rows*rowH;
+}
+function draw(cv,S){
+ const c=C(),R=data(),T=st.type;
+ const horiz=T==='lista'||T==='apil';
+ const W=(T==='multi'||T==='apil')?850:800;
+ let H={sexo:420,comp:420,edad:400,multi:460,apil:380}[T]||(R.length>8?460:420);
+ cv.width=W*S;cv.height=H*S;
+ const x=cv.getContext('2d');x.setTransform(S,0,0,S,0,0);x.fillStyle='#fff';x.fillRect(0,0,W,H);x.lineWidth=.8;x.strokeStyle='#000';
+ const pad=1.08*11*PT,tk=3.5*PT,tp=3.5*PT,title=`Gráfica ${st.num}. ${c.tit}`;
+ const nota=c.nota.trim();
+ if(!horiz){
+  const cats=R.map(r=>r[0]),catSize=T==='edad'?11:10;
+  let vmax=0;R.forEach(r=>r.slice(1).forEach(v=>vmax=Math.max(vmax,v)));
+  const top=num(c.ymax)>0?num(c.ymax):Math.max(1,vmax*1.15);
+  const yt=ticks(0,top);
+  x.font=F(11);const tlw=Math.max(...yt.map(v=>x.measureText(fmt(v)).width));
+  const L=pad+11*PT*1.2+4*PT+tlw+tp+tk;
+  const nl=Math.max(1,...cats.map(s=>lines(s).length)),lh=catSize*PT*1.17;
+  const B=pad+nl*lh+tp+tk+(nota?14:0);
+  const Ttop=pad+12*PT*1.2+6*PT;
+  const ax={x:L,y:Ttop,w:W-L-pad,h:H-Ttop-B};
+  const n=R.length||1;
+  const k=T==='multi'?c.cols.length:(T==='edad'?1:2);
+  const bw=T==='multi'?.2:T==='edad'?.6:.38;
+  const lo=T==='edad'?-bw/2:T==='multi'?-bw*k/2:-bw;
+  const hi=(n-1)+(T==='edad'?bw/2:T==='multi'?bw*k/2:bw);
+  const m=(hi-lo)*.05,xl=lo-m,xh=hi+m;
+  const X=v=>ax.x+(v-xl)/(xh-xl)*ax.w,Y=v=>ax.y+ax.h-v/top*ax.h;
+  x.fillStyle=INK;x.font=F(12,1);x.textAlign='left';x.textBaseline='alphabetic';x.fillText(title,ax.x,ax.y-6*PT);
+  x.font=F(11);x.textAlign='right';x.textBaseline='middle';
+  yt.forEach(v=>{x.beginPath();x.moveTo(ax.x-tk,Y(v));x.lineTo(ax.x,Y(v));x.stroke();x.fillStyle=INK;x.fillText(fmt(v),ax.x-tk-tp,Y(v))});
+  x.save();x.translate(ax.x-tk-tp-tlw-4*PT-11*PT*.45,ax.y+ax.h/2);x.rotate(-Math.PI/2);x.textAlign='center';x.fillText(c.ylab,0,0);x.restore();
+  const tot=R.reduce((a,r)=>a+r.slice(1).reduce((p,q)=>p+q,0),0);
+  const vlab=(v,base)=>c.pct&&base?`${fmt(v)} (${(v/base*100).toFixed(T==='edad'?1:0)} %)`:fmt(v);
+  R.forEach((r,i)=>{
+   x.strokeStyle='#000';x.beginPath();x.moveTo(X(i),ax.y+ax.h);x.lineTo(X(i),ax.y+ax.h+tk);x.stroke();
+   x.fillStyle=INK;x.font=F(catSize);x.textAlign='center';x.textBaseline='top';
+   lines(r[0]).forEach((l,j)=>x.fillText(l,X(i),ax.y+ax.h+tk+tp+j*lh));
+   if(T==='edad'){
+    const v=r[1];x.fillStyle=[G3,G2,G,G2][i%4];x.fillRect(X(i-bw/2),Y(v),X(i+bw/2)-X(i-bw/2),Y(0)-Y(v));
+    x.fillStyle=INK;x.font=F(10);x.textBaseline='alphabetic';x.fillText(c.pct?`${fmt(v)} (${pyf(v/tot*100,1)} %)`:fmt(v),X(i),Y(v+top*.0175));
+   }else if(T==='multi'){
+    const cols=[G,G2,G3,GR];
+    r.slice(1).forEach((v,j)=>{const cx=i+(j-(k-1)/2)*bw;x.fillStyle=cols[j%4];x.fillRect(X(cx-bw/2),Y(v),X(cx+bw/2)-X(cx-bw/2),Y(0)-Y(v));x.fillStyle=INK;x.font=F(8);x.textBaseline='alphabetic';x.fillText(pyf(v,0),X(cx),Y(v+top*.0133))});
+   }else{
+    const [a,b]=[r[1],r[2]];
+    const cA=T==='comp'?GR:G,cB=T==='comp'?G:GR;
+    x.fillStyle=cA;x.fillRect(X(i-bw),Y(a),X(i)-X(i-bw),Y(0)-Y(a));
+    x.fillStyle=cB;x.fillRect(X(i),Y(b),X(i+bw)-X(i),Y(0)-Y(b));
+    x.fillStyle=INK;x.textBaseline='alphabetic';
+    if(T==='comp'){
+     x.font=F(10);x.fillText(fmt(a),X(i-bw/2),Y(a+top*.011));
+     x.font=F(9);const l2=a?`(${pyf(b/a*100,0)} %)`:'';x.fillText(l2,X(i+bw/2),Y(b+top*.011));x.fillText(fmt(b),X(i+bw/2),Y(b+top*.011)-9*PT*1.2);
+    }else{
+     const base=R.reduce((p,q)=>p+q[1]+q[2],0);x.font=F(10);
+     x.fillText(vlab(a,base),X(i-bw/2),Y(a+top*.0134));x.fillText(vlab(b,base),X(i+bw/2),Y(b+top*.0134));
+    }
+   }
+  });
+  x.strokeStyle='#000';x.beginPath();x.moveTo(ax.x,ax.y);x.lineTo(ax.x,ax.y+ax.h);x.lineTo(ax.x+ax.w,ax.y+ax.h);x.stroke();
+  if(T==='multi')legend(x,c.cols.map((t,j)=>[t,[G,G2,G3,GR][j%4]]),ax,'ul',9,2);
+  else if(T!=='edad')legend(x,c.cols.slice(0,2).map((t,j)=>[t,T==='comp'?[GR,G][j]:[G,GR][j]]),ax,'ur',11);
+  if(nota){x.font=F(8);x.textAlign='left';x.textBaseline='bottom';x.fillStyle=INK;x.fillText(nota,8,H-4)}
+  return;
+ }
+
+ const n=R.length||1;
+ x.font=F(10);const llw=Math.max(20,...R.map(r=>Math.max(...lines(r[0]).map(l=>x.measureText(l).width))));
+ const isA=T==='apil';
+ const sums=R.map(r=>isA?r.slice(1).reduce((a,b)=>a+b,0):r[1]);
+ const vmax=Math.max(0,...sums);
+ const top=num(c.ymax)>0?num(c.ymax):(isA?vmax*1.05:Math.max(1,vmax*1.15));
+ const xt=(st.type==='lista'&&c.lmode==='de')?ticks(0,top).filter(v=>Number.isInteger(v)):ticks(0,top);
+ const L=pad+llw+tp+tk;
+ let legH=0;
+ if(isA){x.font=F(9);legH=9*PT*1.4+10}
+ const B=pad+11*PT*1.2+tp+tk+4*PT+11*PT*1.2+(isA?legH+14:0)+(nota?12:0);
+ const Ttop=isA?pad+12*PT*1.2+6*PT:pad+12*PT*1.2+12;
+ const ax={x:L,y:Ttop,w:W-L-pad,h:H-Ttop-B};
+ const bh=.6,lo=-bh/2,hi=n-1+bh/2,m=(hi-lo)*.05;
+ const Yc=i=>ax.y+((i)-(lo-m))/((hi+m)-(lo-m))*ax.h;
+ const X=v=>ax.x+v/top*ax.w;
+ x.fillStyle=INK;x.font=F(12,1);x.textAlign='left';x.textBaseline='alphabetic';
+ if(isA)x.fillText(title,ax.x,ax.y-6*PT);else{x.textBaseline='top';x.fillText(title,8,H*.02)}
+ const tot=sums.reduce((a,b)=>a+b,0);
+ const colL=i=>c.cmode==='thr'?(R[i][1]>=num(c.thr)?G:G3):(i===0?G:i===1?G2:i<4?G3:GR);
+ const bhPx=Yc(bh)-Yc(0);
+ R.forEach((r,i)=>{
+  const cy=Yc(i);
+  if(isA){
+   let acc=0;const cols=[RED,G2,G3,GRN];
+   r.slice(1).forEach((v,j)=>{x.fillStyle=cols[j%4];x.fillRect(X(acc),cy-bhPx/2,X(acc+v)-X(acc),bhPx);if(v>=5){x.fillStyle=(j<2)?'#fff':INK;x.font=F(9);x.textAlign='center';x.textBaseline='middle';x.fillText(fmt(v),X(acc+v/2),cy)}acc+=v});
+  }else{
+   const v=r[1];x.fillStyle=colL(i);x.fillRect(ax.x,cy-bhPx/2,X(v)-ax.x,bhPx);
+   x.fillStyle=INK;x.font=F(9.5);x.textAlign='left';x.textBaseline='middle';
+   const t=c.lmode==='de'?`${fmt(v)} de ${c.deN||''}`:c.lmode==='pct'&&tot?`${fmt(v)} (${pyf(v/tot*100,0)} %)`:fmt(v);
+   x.fillText(t,X(v)+(c.lmode==='de'?.05/top*ax.w:.1/top*ax.w),cy);
+  }
+  x.strokeStyle='#000';x.beginPath();x.moveTo(ax.x-tk,cy);x.lineTo(ax.x,cy);x.stroke();
+  x.fillStyle=INK;x.font=F(10);x.textAlign='right';x.textBaseline='middle';
+  const ls=lines(r[0]);ls.forEach((l,j)=>x.fillText(l,ax.x-tk-tp,cy+(j-(ls.length-1)/2)*10*PT*1.17));
+ });
+ x.strokeStyle='#000';x.beginPath();x.moveTo(ax.x,ax.y);x.lineTo(ax.x,ax.y+ax.h);x.lineTo(ax.x+ax.w,ax.y+ax.h);x.stroke();
+ x.font=F(11);x.fillStyle=INK;x.textAlign='center';x.textBaseline='top';
+ xt.forEach(v=>{x.beginPath();x.moveTo(X(v),ax.y+ax.h);x.lineTo(X(v),ax.y+ax.h+tk);x.stroke();x.fillText(fmt(v),X(v),ax.y+ax.h+tk+tp)});
+ x.font=F(11);x.fillText(c.ylab,ax.x+ax.w/2,ax.y+ax.h+tk+tp+11*PT*1.2+4*PT);
+ if(isA)legend(x,c.cols.map((t,j)=>[t,[RED,G2,G3,GRN][j%4]]),ax,{y:ax.y+ax.h+tk+tp+11*PT*1.2+4*PT+11*PT*1.2+10},9,4);
+ if(nota){x.font=F(8);x.textAlign='left';x.textBaseline='bottom';x.fillStyle=INK;x.fillText(nota,8,H-4)}
+}
+const clean=s=>String(s).replace(/\|/g,' ').replace(/\*$/,'');
+function interp(){
+ const c=C(),R=data(),N=st.num,A=st.area,T=st.type;if(!R.length)return'';
+ const p=(a,b,d=1)=>b?(a/b*100).toFixed(d):'0';
+ if(T==='sexo'){const a=R.reduce((s,r)=>s+r[1],0),b=R.reduce((s,r)=>s+r[2],0),t=a+b;if(!t)return'';const big=[...R].sort((u,v)=>(v[1]+v[2])-(u[1]+u[2]))[0];const m=R.filter(r=>r[1]>r[2]).length;
+  return `La Gráfica ${N} muestra que ${A} atendió a ${t} pacientes: ${a} ${c.cols[0].toLowerCase()} (${p(a,t)} %) y ${b} ${c.cols[1].toLowerCase()} (${p(b,t)} %). La localidad con más pacientes fue ${clean(big[0])}, con ${big[1]+big[2]} (${p(big[1]+big[2],t)} %). ${m===R.length?`En todas las localidades predominaron ${c.cols[0].toLowerCase()}.`:`En ${m} de ${R.length} localidades predominaron ${c.cols[0].toLowerCase()}.`}`}
+ if(T==='comp'){const a=R.reduce((s,r)=>s+r[1],0),b=R.reduce((s,r)=>s+r[2],0);if(!a)return'';const s=[...R].sort((u,v)=>v[2]/(v[1]||1)-u[2]/(u[1]||1));
+  return `La Gráfica ${N} compara ${c.cols[0].toLowerCase()} con ${c.cols[1].toLowerCase()}. En total, ${b} de ${a} personas (${p(b,a,0)} %) pasaron de un grupo al otro. ${clean(s[0][0])} tuvo la mayor proporción (${p(s[0][2],s[0][1],0)} %) y ${clean(s[s.length-1][0])} la menor (${p(s[s.length-1][2],s[s.length-1][1],0)} %).`}
+ if(T==='edad'){const t=R.reduce((s,r)=>s+r[1],0);if(!t)return'';const s=[...R].sort((u,v)=>v[1]-u[1]);
+  return `La Gráfica ${N} muestra que el grupo con más pacientes en ${A} fue el de ${clean(s[0][0]).toLowerCase()}, con ${s[0][1]} (${p(s[0][1],t)} %)${s[1]?`, seguido de ${clean(s[1][0]).toLowerCase()} (${p(s[1][1],t)} %)`:''}. El grupo con menos pacientes fue el de ${clean(s[s.length-1][0]).toLowerCase()} (${p(s[s.length-1][1],t)} %).`}
+ if(T==='lista'){const t=R.reduce((s,r)=>s+r[1],0);if(!t)return'';const s=[...R].sort((u,v)=>v[1]-u[1]);
+  return `La Gráfica ${N} muestra que en ${A} lo más frecuente fue ${clean(s[0][0]).toLowerCase()}, con ${s[0][1]} (${p(s[0][1],t,0)} % del total). Los tres primeros lugares fueron ${s.slice(0,3).map(r=>`${clean(r[0]).toLowerCase()} (${r[1]})`).join(', ')}.`}
+ if(T==='multi'){return `La Gráfica ${N} compara ${c.cols.length} grupos en cada indicador. `+R.map(r=>{let j=0;r.slice(1).forEach((v,k)=>{if(v>r[j+1])j=k});return `En ${clean(r[0]).toLowerCase()}, el valor más alto fue el de ${c.cols[j]} (${fmt(r[j+1])}).`}).join(' ')}
+ if(T==='apil'){const t=R.reduce((s,r)=>s+r.slice(1).reduce((a,b)=>a+b,0),0);if(!t)return'';const tot=c.cols.map((_,j)=>R.reduce((s,r)=>s+r[j+1],0));const s0=[...R].sort((u,v)=>v[1]/(v.slice(1).reduce((a,b)=>a+b,0)||1)-u[1]/(u.slice(1).reduce((a,b)=>a+b,0)||1))[0];
+  return `La Gráfica ${N} muestra ${t} personas repartidas así: ${c.cols.map((n,j)=>`${n.toLowerCase()} ${tot[j]} (${p(tot[j],t,0)} %)`).join(', ')}. ${clean(s0[0])} tuvo la mayor proporción de «${c.cols[0].toLowerCase()}» (${p(s0[1],s0.slice(1).reduce((a,b)=>a+b,0),0)} %).`}
+ return'';
+}
+const nm=s=>String(s).replace(/\|/g,' ').replace(/\s+/g,' ').trim();
+const pct=(a,b,d=1)=>b?pyf(a/b*100,d)+' %':'';
+function tableData(){
+ const c=C(),R=data(),T=st.type;
+ const first={sexo:'Localidad',comp:'Localidad',edad:'Grupo de edad',lista:'Nombre',multi:'Indicador',apil:'Localidad'}[T];
+ let head=[],rows=[],total=null;
+ if(T==='sexo'){const t=R.reduce((a,r)=>a+r[1]+r[2],0);head=[first,c.cols[0],c.cols[1],'Total','Porcentaje'];rows=R.map(r=>[nm(r[0]),fmt(r[1]),fmt(r[2]),fmt(r[1]+r[2]),pct(r[1]+r[2],t)]);total=['Total',fmt(R.reduce((a,r)=>a+r[1],0)),fmt(R.reduce((a,r)=>a+r[2],0)),fmt(t),t?'100 %':'']}
+ else if(T==='comp'){head=[first,c.cols[0],c.cols[1],'Porcentaje'];rows=R.map(r=>[nm(r[0]),fmt(r[1]),fmt(r[2]),pct(r[2],r[1])]);const a=R.reduce((p,r)=>p+r[1],0),b=R.reduce((p,r)=>p+r[2],0);total=['Total',fmt(a),fmt(b),pct(b,a)]}
+ else if(T==='edad'){const t=R.reduce((a,r)=>a+r[1],0);head=[first,c.cols[0],'Porcentaje'];rows=R.map(r=>[nm(r[0]),fmt(r[1]),pct(r[1],t)]);total=['Total',fmt(t),t?'100 %':'']}
+ else if(T==='lista'){const t=R.reduce((a,r)=>a+r[1],0);if(c.lmode==='de'){head=[first,c.cols[0]];rows=R.map(r=>[nm(r[0]).replace(/\*$/,''),`${fmt(r[1])} de ${c.deN||''}`])}else{head=[first,c.cols[0],'Porcentaje'];rows=R.map(r=>[nm(r[0]).replace(/\*$/,''),fmt(r[1]),pct(r[1],t,0)]);total=['Total',fmt(t),t?'100 %':'']}}
+ else if(T==='multi'){head=[first,...c.cols];rows=R.map(r=>[nm(r[0]),...r.slice(1).map(v=>fmt(v))])}
+ else if(T==='apil'){head=[first,...c.cols,'Total'];rows=R.map(r=>[nm(r[0]),...r.slice(1).map(fmt),fmt(r.slice(1).reduce((a,b)=>a+b,0))]);total=['Total',...c.cols.map((_,j)=>fmt(R.reduce((a,r)=>a+r[j+1],0))),fmt(R.reduce((a,r)=>a+r.slice(1).reduce((p,q)=>p+q,0),0))]}
+ if(total)rows.push(total);
+ return {head,rows,hasTotal:!!total,title:`Tabla ${st.tnum}. ${(st.ttit||C().tit)}`,fuente:`Fuente: registro del área de ${st.area} de la brigada, 8 al 12 de diciembre de 2026.`};
+}
+function tableHTML(d){
+ const bd='border:1px solid #808080;padding:3px 6px;font-family:Arial,sans-serif;font-size:10pt;';
+ const th=(t,i)=>`<th style="${bd}background:#6D1A3F;color:#ffffff;font-weight:bold;text-align:${i?'center':'left'};vertical-align:middle">${esc(t)}</th>`;
+ const td=(t,i,b)=>`<td style="${bd}text-align:${i?'center':'left'};vertical-align:middle;${b?'font-weight:bold;':''}color:#000000">${esc(t)}</td>`;
+ return `<p style="font-family:Arial,sans-serif;font-size:11pt;font-weight:bold;margin:0 0 6px;color:#000000">${esc(d.title)}</p>`+
+ `<table style="border-collapse:collapse;width:100%;max-width:17cm">`+
+ `<tr>${d.head.map(th).join('')}</tr>`+d.rows.map((r,ri)=>`<tr>${r.map((v,i)=>td(v,i,d.hasTotal&&ri===d.rows.length-1)).join('')}</tr>`).join('')+`</table>`+
+ `<p style="font-family:Arial,sans-serif;font-size:9pt;font-style:italic;margin:4px 0 0;color:#000000">${esc(d.fuente)}</p>`;
+}
+function drawTable(cv,S,d){
+ const PTp=100/72,fs=10*PTp,pad=6,rowH=fs*1.25+8;
+ const x=cv.getContext('2d');x.font=`700 ${fs}px Arial, sans-serif`;
+ const n=d.head.length;const w=d.head.map((h,i)=>Math.max(x.measureText(h).width,...d.rows.map(r=>{x.font=`${fs}px Arial, sans-serif`;return x.measureText(r[i]).width}))+pad*2);
+ const minFirst=Math.max(w[0],170);w[0]=minFirst;for(let i=1;i<n;i++)w[i]=Math.max(w[i],80);
+ const W=Math.ceil(w.reduce((a,b)=>a+b,0))+20,H=Math.ceil(30+rowH*(d.rows.length+1)+26);
+ cv.width=W*S;cv.height=H*S;x.setTransform(S,0,0,S,0,0);x.fillStyle='#fff';x.fillRect(0,0,W,H);
+ x.fillStyle='#000';x.font=`700 ${11*PTp}px Arial, sans-serif`;x.textBaseline='top';x.textAlign='left';x.fillText(d.title,10,6);
+ let y=30;const cell=(t,i,xx,b,head)=>{if(head){x.fillStyle='#6D1A3F';x.fillRect(xx,y,w[i],rowH)}x.strokeStyle='#808080';x.lineWidth=1;x.strokeRect(xx+.5,y+.5,w[i],rowH);x.fillStyle=head?'#fff':'#000';x.font=`${b||head?'700 ':''}${fs}px Arial, sans-serif`;x.textBaseline='middle';x.textAlign=i?'center':'left';x.fillText(t,i?xx+w[i]/2:xx+pad,y+rowH/2)};
+ let xx=10;d.head.forEach((h,i)=>{cell(h,i,xx,true,true);xx+=w[i]});y+=rowH;
+ d.rows.forEach((r,ri)=>{let xx=10;r.forEach((v,i)=>{cell(v,i,xx,d.hasTotal&&ri===d.rows.length-1,false);xx+=w[i]});y+=rowH});
+ x.fillStyle='#000';x.font=`italic ${9*PTp}px Arial, sans-serif`;x.textBaseline='top';x.textAlign='left';x.fillText(d.fuente,10,y+6);
+}
+function updTable(){$('tblwrap').innerHTML=tableHTML(tableData())}
+function upd(){updTable();draw($('cv'),2);$('fuente').value=`Fuente: registro del área de ${st.area} de la brigada, 8 al 12 de diciembre de 2026.`;$('interp').value='Interpretación: '+interp();save()}
+$('tabs').addEventListener('click',e=>{const t=e.target.dataset.t;if(!t)return;st.type=t;syncForm();upd()});
+$('preset').addEventListener('change',e=>{const p=PRE[e.target.value];if(!p)return;st.type=p.type;st.num=p.num;st.area=p.area;st.ttit='';st.tnum=p.tnum||p.num;st.by[p.type]=JSON.parse(JSON.stringify(p.c));syncForm();upd();$('msg').textContent='Se cargó «'+p.k+'». Puedes cambiar los datos.';e.target.value=''});
+$('num').addEventListener('input',e=>{st.num=e.target.value;upd()});
+$('tnum').addEventListener('input',e=>{st.tnum=e.target.value;upd()});
+$('ttit').addEventListener('input',e=>{st.ttit=e.target.value;upd()});
+$('area').addEventListener('change',e=>{st.area=e.target.value;upd()});
+for(const k of ['tit','ylab','ymax','nota','deN','thr'])$(k).addEventListener('input',e=>{C()[k]=e.target.value;upd()});
+for(const k of ['lmode','cmode'])$(k).addEventListener('change',e=>{C()[k]=e.target.value;upd()});
+for(const k of ['sort','pct'])$(k).addEventListener('change',e=>{C()[k]=e.target.checked;upd()});
+$('thead').addEventListener('input',e=>{const h=e.target.dataset.h;if(h==null)return;C().cols[h]=e.target.value;upd()});
+$('tbody').addEventListener('input',e=>{const r=e.target.dataset.r,c=e.target.dataset.c;if(r==null)return;C().rows[r][c]=e.target.value;upd()});
+$('tbody').addEventListener('click',e=>{const d=e.target.dataset.del;if(d==null)return;C().rows.splice(+d,1);renderTable();upd()});
+$('add').addEventListener('click',()=>{C().rows.push(Array(C().cols.length+1).fill(''));renderTable();upd()});
+$('addc').addEventListener('click',()=>{const c=C();if(c.cols.length>=4){$('msg').textContent='Máximo 4 series.';return}c.cols.push('Serie '+(c.cols.length+1));c.rows.forEach(r=>r.push(''));renderTable();upd()});
+$('delc').addEventListener('click',()=>{const c=C();if(c.cols.length<=1)return;c.cols.pop();c.rows.forEach(r=>r.splice(c.cols.length+1,1));renderTable();upd()});
+$('clr').addEventListener('click',()=>{C().rows.forEach(r=>{for(let j=1;j<r.length;j++)r[j]=''});renderTable();upd()});
+$('usepaste').addEventListener('click',()=>{
+ const c=C(),k=c.cols.length;
+ const ls=$('paste').value.split(/\r?\n/).map(l=>l.split('\t').map(s=>s.trim())).filter(l=>l.length&&l[0]!=='');
+ const d=ls.filter(l=>l.slice(1).some(s=>s!==''&&isFinite(parseFloat(s.replace(',','.')))));
+ if(!d.length){$('msg').textContent='No encontré números en lo que pegaste. Copia la columna de nombres junto con las de números.';return}
+ const w=Math.max(...d.map(l=>l.length))-1;
+ if(multiCol()&&w>k&&w<=4){while(c.cols.length<w)c.cols.push('Serie '+(c.cols.length+1))}
+ c.rows=d.map(l=>{const r=l.slice(0,c.cols.length+1);while(r.length<c.cols.length+1)r.push('');return r});
+ $('msg').textContent=`Listo: se cargaron ${d.length} filas.`;renderTable();upd();
+});
+let dls=null,lastUrl='';
+const big=()=>new Promise(res=>{const cv=document.createElement('canvas');draw(cv,6);cv.toBlob(b=>res(b),'image/png')});
+const fname=()=>`Grafica ${st.num} ${st.area}`.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9 ]/g,'')+'.png';
+function showImg(b){if(lastUrl)URL.revokeObjectURL(lastUrl);lastUrl=URL.createObjectURL(b);$('img').src=lastUrl;$('imgwrap').style.display='block'}
+$('dl').addEventListener('click',async()=>{
+ $('msg').textContent='Preparando la imagen…';const b=await big();
+ if(!dls){const u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download=fname();document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);$('msg').textContent='Imagen descargada: '+fname();return}
+ try{await dls.save({filename:fname(),data:b});$('msg').textContent='Imagen descargada: '+fname()}
+ catch(e){if(e&&e.code==='declined')$('msg').textContent='Descarga cancelada.';else{$('msg').textContent='No se pudo descargar aquí. Guarda la imagen de abajo.';showImg(b)}}
+});
+$('show').addEventListener('click',async()=>{$('msg').textContent='Preparando la imagen…';showImg(await big());$('msg').textContent='Imagen lista abajo.'});
+$('cp').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('fuente').value+'\n'+$('interp').value);$('msg').textContent='Texto copiado.'}catch(e){$('msg').textContent='No se pudo copiar; selecciona el texto y cópialo a mano.'}});
+$('cpt').addEventListener('click',async()=>{
+ const d=tableData(),html=tableHTML(d),plain=[d.title,d.head.join('\t'),...d.rows.map(r=>r.join('\t')),d.fuente].join('\n');
+ try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([plain],{type:'text/plain'})})]);$('msg').textContent='Tabla copiada. Pégala en Docs o Word con Ctrl+V.';return}catch(e){}
+ try{const r=document.createRange();r.selectNodeContents($('tblwrap'));const s=getSelection();s.removeAllRanges();s.addRange(r);const ok=document.execCommand('copy');s.removeAllRanges();if(ok){$('msg').textContent='Tabla copiada. Pégala en Docs o Word con Ctrl+V.';return}}catch(e){}
+ const r=document.createRange();r.selectNodeContents($('tblwrap'));const s=getSelection();s.removeAllRanges();s.addRange(r);$('msg').textContent='La tabla quedó seleccionada: presiona Ctrl+C (o Copiar en el celular) y pégala en el documento.';
+});
+$('dlt').addEventListener('click',async()=>{
+ const cv=document.createElement('canvas');drawTable(cv,6,tableData());const b=await new Promise(r=>cv.toBlob(r,'image/png'));
+ const fn=`Tabla ${st.tnum} ${st.area}`.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9 ]/g,'')+'.png';
+ if(dls){try{await dls.save({filename:fn,data:b});$('msg').textContent='Tabla descargada: '+fn;return}catch(e){if(e&&e.code==='declined'){$('msg').textContent='Descarga cancelada.';return}}}
+ if(!dls){const u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download=fn;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);$('msg').textContent='Tabla descargada: '+fn;return}
+ showImg(b);$('msg').textContent='La tabla está abajo de la gráfica: guárdala con clic derecho o manteniéndola presionada.';
+});
+const LOCN=['Cabecera Municipal (Mecatlán)','Ricardo Flores Magón','Cuhuixanath','La Ceiba'];
+const LOCB=['Cabecera Municipal|(Mecatlán)','Ricardo Flores|Magón','Cuhuixanath','La Ceiba'];
+let ITEMS=[];
+function withSpec(it,fn){
+ const keep=JSON.stringify({type:st.type,num:st.num,area:st.area,tnum:st.tnum,ttit:st.ttit,c:st.by[it.type]});
+ st.type=it.type;st.num=it.g;st.area=it.area;st.tnum=it.t;st.ttit=it.ttit||'';st.by[it.type]=it.c;
+ try{return fn()}finally{const k=JSON.parse(keep);st.type=k.type;st.num=k.num;st.area=k.area;st.tnum=k.tnum;st.ttit=k.ttit;st.by[it.type]=k.c}
+}
+const NRM=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+function locIdx(c){const k=NRM(c).replace(/\s*\(.*$/,'');if(k.length<4)return -1;return LOCN.findIndex(n=>NRM(n).startsWith(k)||k.startsWith(NRM(n).replace(/\s*\(.*$/,'')))}
+function autoLabel(L){
+ if(L.some(l=>/^Tabla\s*\d\./i.test(l[0]||'')))return {L,txt:[]};
+ const out=[],txt=[];let k=3;
+ for(let i=0;i<L.length;i++){const l=L[i],h=l.map(NRM);
+  if(h[0].startsWith('localidad')&&h.some(c=>c.startsWith('mujer'))){out.push(['Tabla 1. Pacientes por localidad y sexo']);out.push(l);continue}
+  if(h[0].startsWith('localidad')&&h.some(c=>c.startsWith('infant'))){out.push(['Tabla 2. Pacientes por grupo de edad']);out.push(l);continue}
+  const nxt=L[i+1]||[];
+  if(l[0]&&l.slice(1).every(c=>!c)&&locIdx(nxt[0])>=0&&nxt.slice(1).some(c=>c&&!isFinite(parseFloat(c)))){
+   const t={title:l[0].trim().replace(/\s+/g,' '),rows:[]};let j=i+1;
+   while(j<L.length&&locIdx(L[j][0])>=0){t.rows.push(L[j]);j++}
+   txt.push(t);i=j-1;continue}
+  out.push(l)}
+ return {L:out,txt};
+}
+function parseArea(txt){
+ let L=txt.split(/\r?\n/).map(l=>l.split('\t').map(c=>c.trim()));
+ const A=autoLabel(L);L=A.L;
+ const first=(L.find(l=>l[0])||[''])[0];const typed=($('allarea').value||'').trim();
+ const area=/^[^:]{3,40}:\s*datos/i.test(first)?first.split(':')[0].trim():(typed||'');
+ const blocks={};let cur=null;
+ for(const l of L){const m=/^Tabla\s*(\d)\.\s*(.*)$/.exec(l[0]||'');if(m){cur=m[1];blocks[cur]={title:m[2],rows:[]};continue}if(cur&&l.some(c=>c!==''))blocks[cur].rows.push(l)}
+ const isNum=c=>c!==''&&isFinite(parseFloat(String(c).replace(',','.')));
+ const clean=t=>t.replace(/\s*\((número|numero)[^)]*\)\s*$/i,'').trim();
+ const unit=t=>{const m=/\((?:número|numero) de ([^)]*)\)/i.exec(t);return m?m[1].charAt(0).toUpperCase()+m[1].slice(1):'Pacientes'};
+ const items=[];
+ if(blocks[1]){const rows=blocks[1].rows.filter(r=>locIdx(r[0])>=0&&isNum(r[1]));
+  if(rows.length){const t=clean(blocks[1].title).replace(/^Pacientes por/,'Pacientes de '+area+' por');
+   items.push({kind:'sexo',type:'sexo',area,c:P({tit:t,ylab:'Pacientes',cols:['Mujeres','Hombres'],rows:rows.map(r=>[LOCB[locIdx(r[0])],String(num(r[1])),String(num(r[2]))])})})}}
+ if(blocks[2]){const rows=blocks[2].rows.filter(r=>locIdx(r[0])>=0&&isNum(r[1]));
+  if(rows.length){const tot=[1,2,3,4].map(j=>rows.reduce((a,r)=>a+num(r[j]),0));const T=tot.reduce((a,b)=>a+b,0);
+   const t=clean(blocks[2].title).replace(/^Pacientes por/,'Pacientes de '+area+' por')+` (${T} ${/^Personas/i.test(blocks[2].title)?'personas':'pacientes'})`;
+   const it={kind:'edad',type:'edad',area,c:P({tit:t,ylab:'Pacientes',pct:true,cols:['Pacientes'],rows:EDAD.map((e,j)=>[e,String(tot[j])])})};
+   const head=['Localidad','Infantes (0-14)','Jóvenes (15-30)','Adultos (31-64)','Adultos mayores (65+)','Total'];
+   const trs=rows.map(r=>[LOCN[locIdx(r[0])],...[1,2,3,4].map(j=>fmt(num(r[j]))),fmt([1,2,3,4].reduce((a,j)=>a+num(r[j]),0))]);trs.push(['Total',...tot.map(fmt),fmt(T)]);
+   it.table={head,rows:trs,hasTotal:true};items.push(it)}}
+ for(const b of ['3','4'])if(blocks[b]){const bl=blocks[b];const hdr=bl.rows[0]||[];const rows=bl.rows.slice(1).filter(r=>r[0]&&[1,2,3,4].some(j=>num(r[j])>0));
+  if(rows.length){const t=clean(bl.title),u=unit(bl.title);
+   const it={kind:'lista',type:'lista',area,c:P({tit:t,ylab:u,sort:true,lmode:'n',cmode:'rank',cols:[u],rows:rows.map(r=>[r[0],String([1,2,3,4].reduce((a,j)=>a+num(r[j]),0))])})};
+   const tr=rows.map(r=>[r[0],...[1,2,3,4].map(j=>fmt(num(r[j]))),fmt([1,2,3,4].reduce((a,j)=>a+num(r[j]),0))]).sort((a,b)=>num(b[5])-num(a[5]));
+   it.table={head:[hdr[0]||'Nombre',...LOCN,'Total'],rows:tr,hasTotal:false};items.push(it)}}
+ for(const t of A.txt){
+  const n=Math.max(...t.rows.map(r=>r.filter((c,j)=>j&&c).length));
+  const rows=t.rows.map(r=>[LOCN[locIdx(r[0])],...Array.from({length:n},(_,j)=>(r[j+1]||'').replace(/\s+/g,' ').trim())]);
+  items.push({kind:'texto',area,ttit:t.title.replace(/\bmas\b/i,'más'),table:{head:['Localidad',...Array.from({length:n},(_,j)=>(j+1)+'.º lugar')],rows,hasTotal:false}});
+ }
+ return {area,items};
+}
+function textoInterp(it){
+ const R=it.table.rows,cnt={};
+ R.forEach(r=>{const seen=new Set();r.slice(1).forEach(c=>{const k=NRM(c).replace(/\b(viral|sistemica|descontrolada|descontolada)\b/g,'').replace(/\s+/g,' ').trim();if(k&&!seen.has(k)){seen.add(k);(cnt[k]=cnt[k]||{n:0,s:c}).n++}})});
+ const rep=Object.values(cnt).filter(v=>v.n>1).sort((a,b)=>b.n-a.n);
+ let t=`La Tabla ${it.t} muestra ${it.ttit.charAt(0).toLowerCase()+it.ttit.slice(1)}. En el primer lugar quedaron: `+R.map(r=>`${r[1]} en ${r[0]}`).join('; ')+'.';
+ if(rep.length)t+=' Se repiten en varias localidades: '+rep.slice(0,3).map(v=>`${v.s.toLowerCase()} (${v.n} de ${R.length})`).join(', ')+'.';
+ return t;
+}
+function itemTable(it){if(it.kind==='texto')return {head:it.table.head,rows:it.table.rows,hasTotal:false,title:`Tabla ${it.t}. ${it.ttit}`,fuente:`Fuente: registro del área de ${it.area} de la brigada, 8 al 12 de diciembre de 2026.`};return withSpec(it,()=>{const d=tableData();if(it.table){d.head=it.table.head;d.rows=it.table.rows;d.hasTotal=it.table.hasTotal}return d})}
+function renderAll(){
+ const box=$('allres');box.innerHTML='';
+ ITEMS.forEach((it,i)=>{
+  const card=document.createElement('div');card.className='card';
+  if(it.kind==='texto'){card.innerHTML=`<div style="grid-column:1/-1"><div class="tb"></div><div class="btns"><button data-a="t" data-i="${i}">Copiar tabla ${it.t}</button></div><label style="margin-top:8px">Interpretación de la Tabla ${it.t}</label><textarea data-i="${i}"></textarea></div>`;
+   box.appendChild(card);card.querySelector('.tb').innerHTML=tableHTML(itemTable(it));it.text='Interpretación: '+textoInterp(it);card.querySelector('textarea').value=it.text;return}
+  card.innerHTML=`<div><canvas></canvas><div class="btns"><button data-a="g" data-i="${i}">Descargar gráfica ${it.g}</button></div></div><div><div class="tb"></div><div class="btns"><button data-a="t" data-i="${i}">Copiar tabla ${it.t}</button></div><label style="margin-top:8px">Interpretación de la Gráfica ${it.g}</label><textarea data-i="${i}"></textarea></div>`;
+  box.appendChild(card);
+  withSpec(it,()=>draw(card.querySelector('canvas'),2));
+  card.querySelector('.tb').innerHTML=tableHTML(itemTable(it));
+  it.text='Interpretación: '+withSpec(it,()=>interp());card.querySelector('textarea').value=it.text;
+ });
+}
+const blobOf=(cv)=>new Promise(r=>cv.toBlob(r,'image/png'));
+const safe=t=>t.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9 ]/g,'');
+async function saveBlob(name,b){
+ if(dls){try{await dls.save({filename:name,data:b});return true}catch(e){return false}}
+ if(true){const u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download=name;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return true}
+ showImg(b);return false;
+}
+async function copyHTML(html,plain,msgEl){
+ try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([plain],{type:'text/plain'})})]);msgEl.textContent='Copiado. Pégalo en el documento con Ctrl+V.';return}catch(e){}
+ const d=document.createElement('div');d.style.cssText='position:fixed;left:-9999px;top:0;background:#fff';d.innerHTML=html;document.body.appendChild(d);
+ const r=document.createRange();r.selectNodeContents(d);const s=getSelection();s.removeAllRanges();s.addRange(r);let ok=false;try{ok=document.execCommand('copy')}catch(e){}s.removeAllRanges();d.remove();
+ msgEl.textContent=ok?'Copiado. Pégalo en el documento con Ctrl+V.':'Tu navegador no permitió copiar. Copia cada tabla con su botón.';
+}
+let WB=null;
+function sheetTSV(ws){return XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:'',blankrows:true}).map(r=>r.map(c=>String(c).replace(/[\t\r\n]+/g,' ').trim()).join('\t')).join('\n')}
+function areaSheets(wb){return wb.SheetNames.filter(n=>{const t=sheetTSV(wb.Sheets[n]);return /Tabla\s*1\./i.test(t)||/(^|\n)\s*localidad[^\n]*\t\s*(mujeres|infantes)/i.test(t)})}
+function loadWB(wb){
+ WB=wb;const sel=$('allsheet'),ok=areaSheets(wb),names=ok.length?ok:wb.SheetNames;
+ sel.innerHTML=names.map(n=>`<option>${esc(n)}</option>`).join('');sel.disabled=false;
+ if(!ok.length){useSheet();return}
+ useSheet();
+ if(ok.length>1)$('allmsg').textContent=`Encontré ${ok.length} pestañas de áreas. Mostré «${ok[0]}»; elige la tuya en «Pestaña del área».`;
+}
+function useSheet(){if(!WB)return;$('allpaste').value=sheetTSV(WB.Sheets[$('allsheet').value]);$('allgo').click()}
+function needX(){if(typeof XLSX==='undefined'){$('allmsg').textContent='No se pudo cargar el lector de Excel. Revisa tu conexión a internet y recarga la página, o usa la opción C.';return false}return true}
+$('allfile').addEventListener('change',e=>{
+ const f=e.target.files[0];if(!f||!needX())return;$('allmsg').textContent='Leyendo '+f.name+'…';
+ const r=new FileReader();
+ r.onload=()=>{try{loadWB(XLSX.read(new Uint8Array(r.result),{type:'array'}))}catch(err){$('allmsg').textContent='No pude leer el archivo. Guárdalo como .xlsx e inténtalo de nuevo.'}};
+ r.readAsArrayBuffer(f);
+});
+$('allsheet').addEventListener('change',useSheet);
+$('alllinkgo').addEventListener('click',async()=>{
+ const m=($('alllink').value||'').match(/\/spreadsheets\/d\/([\w-]{20,})/);
+ if(!m){$('allmsg').textContent='Ese enlace no parece de Google Sheets. Cópialo desde la barra de direcciones del Sheets.';return}
+ if(!needX())return;$('allmsg').textContent='Leyendo el Sheets…';
+ try{const res=await fetch(`https://docs.google.com/spreadsheets/d/${m[1]}/export?format=xlsx`);if(!res.ok)throw 0;
+  const buf=await res.arrayBuffer();loadWB(XLSX.read(new Uint8Array(buf),{type:'array'}))}
+ catch(err){$('allmsg').textContent='No pude abrir el enlace. Revisa que esté compartido como «Cualquier persona con el enlace», o descárgalo como Excel y usa la opción A.'}
+});
+$('allgo').addEventListener('click',()=>{
+ const txt=$('allpaste').value;if(!txt.trim()){$('allmsg').textContent='Primero adjunta el archivo o pega la pestaña de tu área.';return}
+ const {area,items}=parseArea(txt);
+ if(!items.length){$('allmsg').textContent='No encontré tablas. El archivo debe tener una tabla con encabezados «Localidad, Mujeres, Hombres» o «Localidad, Infantes…», o el formato del Sheets de captura.';return}
+ if(!area){$('allmsg').textContent='Escribe el nombre del área en «Área» (por ejemplo, Medicina) y da clic en «Generar todo».';$('allarea').focus();return}
+ let g=num($('gstart').value)||1,t=num($('tstart').value)||1;
+ items.forEach(it=>{if(it.kind!=='texto')it.g=g++;it.t=t++});ITEMS=items;renderAll();
+ $('allzip').classList.remove('hide');$('allcp').classList.remove('hide');
+ {const ng=items.filter(x=>x.kind!=='texto').length;$('allmsg').textContent=`Listo: ${ng} gráfica${ng===1?'':'s'} y ${items.length} tabla${items.length===1?'':'s'} de ${area}. Revisa las interpretaciones antes de usarlas.`}
+});
+$('allres').addEventListener('input',e=>{const i=e.target.dataset.i;if(i!=null&&e.target.tagName==='TEXTAREA')ITEMS[i].text=e.target.value});
+$('allres').addEventListener('click',async e=>{
+ const a=e.target.dataset.a,i=e.target.dataset.i;if(!a)return;const it=ITEMS[i];
+ if(a==='g'){const cv=document.createElement('canvas');withSpec(it,()=>draw(cv,6));const b=await blobOf(cv);const ok=await saveBlob(safe(`Grafica ${it.g} ${it.area}`)+'.png',b);$('allmsg').textContent=ok?`Gráfica ${it.g} descargada.`:'Guarda la imagen que aparece junto a la gráfica principal.'}
+ if(a==='t'){const d=itemTable(it);await copyHTML(tableHTML(d),[d.title,d.head.join('\t'),...d.rows.map(r=>r.join('\t')),d.fuente].join('\n'),$('allmsg'))}
+});
+$('allzip').addEventListener('click',async()=>{
+ if(typeof JSZip==='undefined'){$('allmsg').textContent='No se pudo preparar el ZIP; descarga cada gráfica con su botón.';return}
+ $('allmsg').textContent='Preparando el ZIP…';const z=new JSZip();let txt='';
+ for(const it of ITEMS){
+  if(it.kind!=='texto'){const cv=document.createElement('canvas');withSpec(it,()=>draw(cv,6));z.file(safe(`Grafica ${it.g} ${it.area}`)+'.png',await blobOf(cv))}
+  const d=itemTable(it);const ct=document.createElement('canvas');drawTable(ct,6,d);z.file(safe(`Tabla ${it.t} ${it.area}`)+'.png',await blobOf(ct));
+  txt+=`${d.title}\n${d.fuente}\n\n${it.kind==='texto'?'':'Gráfica '+it.g+'\n'}${it.text}\n\n`;
+ }
+ z.file('Interpretaciones.txt',txt);
+ const b=await z.generateAsync({type:'blob'});const ok=await saveBlob(safe('Graficas y tablas '+(ITEMS[0]?ITEMS[0].area:''))+'.zip',b);
+ $('allmsg').textContent=ok?'ZIP descargado con gráficas, tablas e interpretaciones.':'La descarga no está disponible aquí; descarga cada gráfica con su botón.';
+});
+$('allcp').addEventListener('click',async()=>{
+ let html='',plain='';
+ for(const it of ITEMS){
+  const d=itemTable(it);let img='';if(it.kind!=='texto'){const cv=document.createElement('canvas');withSpec(it,()=>draw(cv,3));img=`<p style="text-align:center"><img src="${cv.toDataURL('image/png')}" width="600"></p>`}
+  html+=tableHTML(d)+'<p></p>'+img+`<p style="font-family:Arial,sans-serif;font-size:9pt;font-style:italic;text-align:center">${esc(d.fuente.replace('Fuente: registro','Fuente: elaboración propia con datos del registro'))}</p>`+`<p style="font-family:Arial,sans-serif;font-size:11pt">${esc(it.text)}</p><p></p>`;
+  plain+=`${d.title}\n${d.head.join('\t')}\n${d.rows.map(r=>r.join('\t')).join('\n')}\n${d.fuente}\n\n${it.text}\n\n`;
+ }
+ await copyHTML(html,plain,$('allmsg'));
+});
+syncForm();upd();
+(document.fonts?Promise.all([document.fonts.load('16px DV'),document.fonts.load('700 16px DV')]):Promise.resolve()).catch(()=>{}).finally(upd);
+
+}
+</script>
+</body>
+</html>
